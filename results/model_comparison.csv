@@ -1,0 +1,4 @@
+Model,Accuracy,Precision,Recall,F1-Score,ROC-AUC,FPR,Class A Recall,Class B Recall,Latency (ms)
+Baseline (TF-IDF + LogReg),0.9978,0.9918,1.0000,0.9959,1.0000,0.0030,1.0000,1.0000,0.20
+Unsupervised Anomaly (k-NN + iForest),0.6644,0.4359,0.8430,0.5746,0.7649,0.4012,0.8000,0.8852,0.32
+Hybrid Multi-Signal (XGBoost),0.9978,1.0000,0.9917,0.9959,1.0000,0.0000,0.9833,1.0000,0.92

@@ -1,0 +1,23 @@
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Large raw datasets (>50 MB)
+data/raw/enterprise-attack.json
+
+# Local vector database storage
+data/chroma_db/
+
+# OS artifacts
+.DS_Store
+Thumbs.db

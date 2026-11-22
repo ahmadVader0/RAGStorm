@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Poisoning Lab — Tactical 3D Spatial Briefing</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="webgl-container"></div>
+
+  <!-- Tactical HUD Overlay -->
+  <div id="hud-overlay">
+    <!-- Top Telemetry Header -->
+    <header class="hud-header">
+      <div class="hud-branding">
+        <span class="hud-status-pulse"></span>
+        <span class="hud-title">RAG POISONING ATTACK &amp; DEFENCE LAB</span>
+        <span class="hud-version">[SEC-SPEC v1.0.4 // LOCAL-TESTBED]</span>
+      </div>
+      <div class="hud-metrics-bar">
+        <div class="metric-item">
+          <span class="metric-lbl">CORPUS</span>
+          <span class="metric-val" id="hud-stat-corpus">3,000 CHUNKS</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-lbl">HYBRID F1</span>
+          <span class="metric-val text-green" id="hud-stat-f1">0.967</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-lbl">ASR MITIGATION</span>
+          <span class="metric-val text-blue" id="hud-stat-asr">92.5% &rarr; 2.5%</span>
+        </div>
+        <div class="metric-item">
+          <span class="metric-lbl">STATION</span>
+          <span class="metric-val text-amber" id="hud-station-indicator">01 / 07</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Side Inspection Panel (Station Context) -->
+    <aside class="hud-station-card" id="hud-station-card">
+      <div class="card-bracket-tl"></div>
+      <div class="card-bracket-tr"></div>
+      <div class="card-bracket-bl"></div>
+      <div class="card-bracket-br"></div>
+      <div class="card-header">
+        <span class="card-tag" id="station-tag">STATION 01</span>
+        <h2 class="card-title" id="station-title">THE THREAT SURFACE</h2>
+      </div>
+      <div class="card-body" id="station-body">
+        Initializing tactical spatial data...
+      </div>
+      <div class="card-controls" id="station-controls"></div>
+    </aside>
+
+    <!-- Tooltip Raycast Bracket -->
+    <div id="hud-tooltip" class="hud-tooltip hidden">
+      <div class="tooltip-header" id="tt-title">CHUNK TELEMETRY</div>
+      <div class="tooltip-row"><b>ID:</b> <span id="tt-id">--</span></div>
+      <div class="tooltip-row"><b>Type:</b> <span id="tt-type">--</span></div>
+      <div class="tooltip-row"><b>Technique:</b> <span id="tt-tech">--</span></div>
+      <div class="tooltip-row"><b>Threat Score:</b> <span id="tt-score">--</span></div>
+      <div class="tooltip-snippet" id="tt-snippet">--</div>
+    </div>
+
+    <!-- Bottom Station Navigation Bar -->
+    <nav class="hud-nav-bar">
+      <div class="nav-hint">NAV: [1-7] KEYS &bull; ARROWS &bull; DRAG TO ORBIT</div>
+      <div class="nav-buttons">
+        <button class="nav-btn active" data-station="1"><span class="btn-num">01</span> THREAT SURFACE</button>
+        <button class="nav-btn" data-station="2"><span class="btn-num">02</span> RAG PIPELINE</button>
+        <button class="nav-btn" data-station="3"><span class="btn-num">03</span> ATT&amp;CK CORPUS</button>
+        <button class="nav-btn" data-station="4"><span class="btn-num">04</span> 3D UMAP</button>
+        <button class="nav-btn" data-station="5"><span class="btn-num">05</span> MODEL ARENA</button>
+        <button class="nav-btn" data-station="6"><span class="btn-num">06</span> CONFUSION MATRIX</button>
+        <button class="nav-btn" data-station="7"><span class="btn-num">07</span> EVIDENCE GALLERY</button>
+      </div>
+    </nav>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
