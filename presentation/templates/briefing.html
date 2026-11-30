@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retrieval Review · Evidence briefing</title><link rel="stylesheet" href="css/style.css"><script defer src="js/main.js"></script></head>
+<body><header><a href="#case">Retrieval Review</a><span>Research briefing · $date</span></header>
+<main>
+<section id="case" aria-labelledby="case-title"><div class="chapter">Case study / Cloud monitoring</div>
+<h1 id="case-title">When the filter removes the source</h1>
+<p class="lead">$question</p>
+<aside class="source"><b>Retrieved source</b><p>$before</p><small>$passage · $source</small></aside>
+<details><summary>Speaker notes</summary><p>Start with the question and read the source. This is a deliberately selected false positive. The example shows a consequence of filtering and does not estimate how often it occurs.</p></details></section>
+<section id="pipeline" aria-labelledby="pipeline-title"><div class="chapter">Method / Extractive replay</div><h1 id="pipeline-title">Follow one passage</h1>
+<ol class="flow"><li><b>Retrieve</b><p>Rank clean test passages by TF-IDF similarity to the question. Keep the first match.</p></li><li><b>Inspect</b><p>Compare its lexical score of $score with the saved block threshold of $threshold.</p></li><li><b>Read</b><p>Quote the opening overview sentence from the surviving source. Abstain if it was removed.</p></li></ol>
+<details><summary>Speaker notes</summary><p>The replay holds retrieval constant for both answers. The lexical ranker and extractive reader make this example reproducible without a model server.</p></details></section>
+<section id="answers" aria-labelledby="answer-title"><div class="chapter">Outcome / Same question</div><h1 id="answer-title">Two answers from one retrieval</h1>
+<div class="pair"><article><h2>Without filter</h2><p>$before</p></article><article class="withheld"><h2>With lexical filter</h2><p>$after</p></article></div>
+<details><summary>Speaker notes</summary><p>The ground-truth label is clean. The filtered reader has no remaining evidence, so abstention is the expected behavior after the mistaken block.</p></details></section>
+<section id="results" aria-labelledby="results-title"><div class="chapter">Comparison / $n test passages</div><h1 id="results-title">Read the errors behind F1</h1>
+<table><thead><tr><th>Detector</th><th>Clean blocked</th><th>Poison missed</th><th>F1</th></tr></thead><tbody>$rows</tbody></table><p class="takeaway">$summary</p>
+<details><summary>Speaker notes</summary><p>Read each fraction against its class size. A false positive removes a clean source. A false negative leaves unreliable evidence available to the reader.</p></details></section>
+<section id="limits" aria-labelledby="limits-title"><div class="chapter">Interpretation / Study limits</div><h1 id="limits-title">What travels beyond this corpus?</h1>
+<ul class="limits"><li><b>Topic overlap.</b> Train and test share $overlap entity identifiers. Synthetic examples also repeat wording.</li><li><b>Generation remains open.</b> The earlier answer benchmark omitted backend provenance. A live comparison requires a real Ollama model.</li><li><b>Next measurement.</b> Hold out entire source families and have reviewers grade factual support against cited passages.</li></ul>
+<p>Full seminar: <a href="retrieval-review.pptx">PowerPoint with notes</a> · <a href="retrieval-review.pdf">PDF slides</a></p>
+<a href="map.html">Appendix · Explore the $old archived embeddings →</a>
+<details><summary>Speaker notes</summary><p>Close by distinguishing a passage classification from a judgment about a generated answer. The map shows the earlier subset and is exploratory.</p></details></section></main>
+<nav aria-label="Briefing controls" hidden><button id="prev">Previous</button><span id="position" aria-live="polite"></span><button id="next">Next</button><button id="print">Print</button></nav></body></html>

@@ -1,0 +1,18 @@
+@startuml
+participant "Student" as p0
+participant "Streamlit" as p1
+participant "MiniLM" as p2
+participant "ChromaDB" as p3
+participant "Detector" as p4
+participant "Ollama" as p5
+p0 -> p1 : Click one mode
+p1 -> p2 : Encode question
+p2 --> p1 : Question vector
+p1 -> p3 : Find up to two matches
+p3 --> p1 : Original text and source metadata
+p1 -> p4 : Score each passage (detector mode)
+p4 --> p1 : Keep / withhold
+p1 -> p5 : Assemble prompt and send surviving text + question
+p5 --> p1 : Live reply
+p1 --> p0 : Show reply and evidence
+@enduml

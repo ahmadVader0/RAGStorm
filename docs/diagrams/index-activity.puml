@@ -1,0 +1,9 @@
+@startuml
+start
+:Read handbook page records;
+:Keep page ID, title and source text;
+:Encode page titles and text with MiniLM;
+:Store vectors and page references;
+:Index available for handbook questions;
+stop
+@enduml

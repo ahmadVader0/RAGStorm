@@ -1,0 +1,31 @@
+/* A narrow reading column keeps questions, answers and the composer aligned. */
+[data-testid="stMainBlockContainer"] {
+    max-width: 57rem;
+    padding-bottom: 2rem;
+}
+[data-testid="stChatMessage"] {
+    background: transparent;
+    padding: 1rem 0;
+}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+    margin-left: auto;
+    width: fit-content;
+    max-width: 86%;
+    background: #edf3f8;
+    border-radius: 1.25rem 1.25rem .3rem 1.25rem;
+    padding: .7rem 1.1rem;
+}
+[data-testid="stChatMessageAvatarUser"] { display: none; }
+[data-testid="stChatMessage"] [data-testid="stText"] {
+    font-family: inherit;
+    line-height: 1.65;
+    white-space: pre-wrap;
+}
+.st-key-composer {
+    background: white;
+    border-radius: 1.25rem;
+    box-shadow: 0 4px 22px #243d5110;
+}
+@media (min-width: 760px) and (min-height: 650px) {
+    .st-key-composer { position: sticky; bottom: .6rem; z-index: 3; }
+}

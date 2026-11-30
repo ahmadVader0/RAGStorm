@@ -1,0 +1,45 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #172e3c; background: #edf2f5; }
+body { max-width: 80rem; margin: auto; padding: 1rem; }
+header, nav { display: flex; align-items: center; gap: 1rem; padding: .75rem .2rem; }
+header { justify-content: space-between; }
+a { color: #165586; }
+[hidden] { display: none !important; }
+section { margin: 0 0 1.2rem; }
+.stage { position: relative; aspect-ratio: 16/9; width: 100%; background: white; container-type: inline-size; overflow: hidden; }
+.piece { position: absolute; margin: 0; }
+.words { white-space: pre; line-height: 1.15; }
+.model-preview { position:absolute; left:51.43%; top:26.81%; width:40.15%; height:51.12%; }
+[data-pending] { visibility: hidden; }
+details { padding: .8rem 1rem; background: #f8fafb; color: #364e60; }
+details p { max-width: 76ch; line-height: 1.5; }
+summary,button { cursor: pointer; }
+button { font: inherit; background: white; color: #153c5a; border: 1px solid #a9bdca; border-radius: .4rem; padding: .55rem 1.1rem; }
+button:disabled { opacity: .5; }
+#next { background: #165586; color: white; }
+#print { margin-left: auto; }
+:focus-visible { outline: 3px solid #895500; outline-offset: 3px; }
+@media (max-width: 580px) and (orientation: portrait) {
+ body { padding: .5rem; }
+ header, nav { flex-wrap: wrap; font-size: .92rem; }
+ .stage { aspect-ratio: auto; container-type: normal; padding: 1.3rem; }
+ .piece { position: static; }
+ .field { display: none; }
+ .words { white-space: normal; font-size: 1.05rem !important; line-height: 1.45; margin-bottom: .4rem; }
+ h1.words { font-size: 1.6rem !important; margin-bottom: 1rem; }
+ .model-preview { position: static; max-width: 100%; width: auto; height: auto; }
+ [data-pending] { display:none; }
+}
+@page { size: 12.8in 7.2in; margin: 0; }
+@media print {
+ body { margin: 0; padding: 0; max-width: none; background: white; }
+ header, nav, details { display: none !important; }
+ main section, main section[hidden] { display: block !important; margin: 0; break-after: page; }
+ main section:last-child { break-after: auto; }
+ .stage { width: 12.8in; height:7.2in; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+ [data-pending] { visibility: visible !important; }
+}
+
+@media (max-width: 580px) and (orientation: portrait) {
+ .lecture-figure { width: 100% !important; height: auto !important; }
+}

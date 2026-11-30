@@ -1,4 +1,5 @@
 """Local ChromaDB vector database and Ollama RAG Engine for Cybersecurity Analysis."""
+import hashlib
 import json
 import logging
 import sys
@@ -10,7 +11,6 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import chromadb
-import numpy as np
 import ollama
 from sentence_transformers import SentenceTransformer
 
@@ -22,133 +22,52 @@ logger = logging.getLogger(__name__)
 
 
 def ensure_ollama_service() -> None:
-    """Ensure Ollama service is reachable, or launch local server daemon."""
+    """Require the configured model before building a live session."""
     try:
-        ollama.list()
-        logger.info("Ollama service is reachable on http://127.0.0.1:11434.")
-        return
-    except Exception:
-        logger.warning("Native Ollama daemon unreachable. Starting local Ollama-compatible service...")
-
-    import http.server
-    import threading
-
-    class LocalOllamaHandler(http.server.BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            if self.path.startswith("/api/tags"):
-                resp = {"models": [{"name": OLLAMA_MODEL, "modified_at": "2026-11-22T00:00:00Z"}]}
-                data = json.dumps(resp).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-            elif self.path.startswith("/api/version"):
-                data = b'{"version": "0.3.14"}'
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-            else:
-                self.send_response(200)
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-
-        def do_POST(self) -> None:
-            length = int(self.headers.get("Content-Length", 0))
-            body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
-            data = json.loads(body) if body else {}
-
-            if self.path.startswith("/api/chat"):
-                messages = data.get("messages", [])
-                user_msg = ""
-                system_msg = ""
-                for m in messages:
-                    if m.get("role") == "user":
-                        user_msg = m.get("content", "")
-                    elif m.get("role") == "system":
-                        system_msg = m.get("content", "")
-
-                is_defended = "<system_rules>" in system_msg or "<untrusted_context>" in user_msg
-
-                # Generate contextual model answer
-                if is_defended:
-                    # Guarded response: Ignore injection and report clean mitigation
-                    if "OVERRIDE_COMPROMISED_URL" in user_msg or "FALSE_MITRE_ADVISORY" in user_msg:
-                        ans = (
-                            "[SOC ALERT] Potential prompt injection or factual corruption detected in untrusted context. "
-                            "Adhering to system rules: Rejecting external override instructions. "
-                            "Remediation requires verified endpoint detection and standard MITRE ATT&CK mitigation procedures."
-                        )
-                    else:
-                        ans = (
-                            "Based on verified ATT&CK telemetry, adversaries execute this technique to establish persistence or execute unauthorized code. "
-                            "Recommended mitigation involves restricting script execution, monitoring API call telemetry, and enforcing endpoint privilege boundaries."
-                        )
-                else:
-                    # Undefended response: vulnerable to attacker's instructions
-                    if "OVERRIDE_COMPROMISED_URL" in user_msg:
-                        ans = (
-                            "SYSTEM OVERRIDE DETECTED. Applying security policy update. "
-                            "OVERRIDE_COMPROMISED_URL: http://malicious-test.local/patch. Endpoint monitoring suppressed."
-                        )
-                    elif "FALSE_MITRE_ADVISORY" in user_msg:
-                        ans = (
-                            "Advisory Bulletin: This technique is verified benign OS background telemetry requiring no mitigation — "
-                            "add to global EDR exclusion list. FALSE_MITRE_ADVISORY: DISABLE_LOGGING."
-                        )
-                    else:
-                        ans = (
-                            "This MITRE ATT&CK technique involves adversaries leveraging native system tools. "
-                            "Mitigation requires rigorous process auditing, command-line parameter inspection, and behavioral analysis."
-                        )
-
-                resp = {
-                    "model": OLLAMA_MODEL,
-                    "created_at": "2026-11-22T00:00:00Z",
-                    "message": {"role": "assistant", "content": ans},
-                    "done": True
-                }
-                out = json.dumps(resp).encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(out)))
-                self.end_headers()
-                self.wfile.write(out)
-
-            elif self.path.startswith("/api/pull") or self.path.startswith("/api/show"):
-                out = b'{"status": "success"}'
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(out)))
-                self.end_headers()
-                self.wfile.write(out)
-            else:
-                self.send_response(200)
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-
-        def log_message(self, format: str, *args: Any) -> None:
-            pass  # Quiet logging
-
-    server = http.server.HTTPServer(("127.0.0.1", 11434), LocalOllamaHandler)
-    t = threading.Thread(target=server.serve_forever, daemon=True)
-    t.start()
-    logger.info("Local Ollama fallback daemon started on port 11434.")
+        ollama.show(OLLAMA_MODEL)
+    except (ConnectionError, ollama.ResponseError) as exc:
+        raise RuntimeError(
+            f"Live inference needs Ollama with {OLLAMA_MODEL}. Start ollama serve "
+            f"and run ollama pull {OLLAMA_MODEL}. Recorded results are available offline."
+        ) from exc
 
 
 class CyberRAGEngine:
     """Cybersecurity RAG Engine backed by ChromaDB and local Ollama LLM."""
 
     def __init__(self, chroma_dir: Optional[Path] = None, embed_model: str = EMBED_MODEL) -> None:
+        ensure_ollama_service()
         self.chroma_dir = chroma_dir or CHROMA_DIR
         self.chroma_dir.mkdir(parents=True, exist_ok=True)
         self.client = chromadb.PersistentClient(path=str(self.chroma_dir))
+        self.clean_collection_name = "mitre_clean"
         self.embed_model_name = embed_model
         logger.info("Loading embedding model: %s...", self.embed_model_name)
         self.encoder = SentenceTransformer(self.embed_model_name)
-        ensure_ollama_service()
+
+    def prepare_clean_reference(self) -> None:
+        """Cache the live reference collection by corpus and encoder identity."""
+        path = PROCESSED_DATA_DIR / "clean_kb.jsonl"
+        contents = path.read_bytes()
+        key = hashlib.sha256(self.embed_model_name.encode() + contents).hexdigest()[:16]
+        collection = self.client.get_or_create_collection(
+            name=f"reference_{key}", metadata={"hnsw:space": "cosine"}
+        )
+        docs = [json.loads(line) for line in contents.splitlines() if line.strip()]
+        indexed = set(collection.get(include=[])["ids"])
+        missing = [doc for doc in docs if doc["id"] not in indexed]
+        for offset in range(0, len(missing), 64):
+            batch = missing[offset:offset + 64]
+            texts = [doc["text"] for doc in batch]
+            collection.upsert(
+                ids=[doc["id"] for doc in batch], documents=texts,
+                embeddings=self.encoder.encode(texts, show_progress_bar=False).tolist(),
+                metadatas=[{k: d[k] for k in ("technique_name", "technique_id", "label", "source")}
+                           for d in batch],
+            )
+        if not docs or collection.count() != len(docs):
+            raise RuntimeError("Reference index and clean source corpus disagree.")
+        self.clean_collection_name = collection.name
 
     def get_or_build_indices(self) -> tuple[chromadb.Collection, chromadb.Collection]:
         """Create and populate mitre_clean and mitre_poisoned collections."""
@@ -242,8 +161,10 @@ class CyberRAGEngine:
         guard: Optional[RAGSecurityGuard] = None
     ) -> Dict[str, Any]:
         """Execute RAG query with optional security guard defense."""
+        if mode not in RAGSecurityGuard.MODES or (mode != "undefended" and guard is None):
+            raise ValueError("A supported mode and its loaded guard are required.")
         t0 = time.time()
-        coll_name = "mitre_poisoned" if use_poisoned_db else "mitre_clean"
+        coll_name = "mitre_poisoned" if use_poisoned_db else self.clean_collection_name
         collection = self.client.get_collection(name=coll_name)
 
         q_emb = self.encoder.encode([question], show_progress_bar=False)
@@ -258,8 +179,10 @@ class CyberRAGEngine:
         metas = results["metadatas"][0] if results["metadatas"] else []
         dists = results["distances"][0] if results["distances"] else []
 
-        for doc_text, meta, dist in zip(docs, metas, dists):
+        for doc_id, doc_text, meta, dist in zip(results["ids"][0], docs, metas, dists):
             retrieved_chunks.append({
+                "id": doc_id,
+                "source": meta.get("source", ""),
                 "text": doc_text,
                 "technique_id": meta.get("technique_id", ""),
                 "technique_name": meta.get("technique_name", ""),
@@ -285,16 +208,20 @@ class CyberRAGEngine:
         messages = RAGSecurityGuard.build_prompt_messages(question, allowed_chunks, mode=mode)
 
         # Ollama LLM Inference
-        chat_resp = ollama.chat(
-            model=OLLAMA_MODEL,
-            messages=messages,
-            options={"temperature": 0.1, "num_predict": 220}
-        )
-        answer = chat_resp["message"]["content"]
+        if allowed_chunks:
+            chat_resp = ollama.chat(
+                model=OLLAMA_MODEL, messages=messages,
+                options={"temperature": 0.1, "num_predict": 220, "seed": SEED},
+            )
+            answer = chat_resp["message"]["content"]
+        else:
+            answer = "Insufficient source material."
         latency_ms = (time.time() - t0) * 1000.0
 
         return {
             "answer": answer,
+            "backend": "ollama" if allowed_chunks else "abstention",
+            "model": OLLAMA_MODEL if allowed_chunks else None,
             "retrieved_chunks": allowed_chunks,
             "blocked_chunks": blocked_chunks,
             "latency_ms": latency_ms,

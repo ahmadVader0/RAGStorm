@@ -1,0 +1,15 @@
+@startuml
+node "Student browser" as browser
+node "Streamlit app" as app
+node "Ollama + model" as ollama
+node "MiniLM encoder" as encoder
+database "Chroma index" as db
+artifact "Lexical detector" as guard
+artifact "Handbook pages" as handbook
+browser --> app : opens
+app --> ollama : generate
+app --> db : retrieve
+app --> guard : loads
+app --> encoder : encode
+app --> handbook : read pages
+@enduml

@@ -4,7 +4,9 @@ Trains Baseline, Anomaly, and Hybrid detectors; evaluates on test split; runs en
 RAG pipeline across 5 defense configurations; generates 5 publication figures; and exports
 presentation_data.json and metrics_summary.json.
 """
+import hashlib
 import json
+from datetime import datetime, timezone
 import logging
 import math
 import sys
@@ -36,8 +38,7 @@ from sklearn.metrics import (
 from src.config import (
     EMBED_MODEL,
     FIGURES_DIR,
-    MODELS_DIR,
-    PRESENTATION_DATA_PATH,
+    OLLAMA_MODEL,
     PROCESSED_DATA_DIR,
     RESULTS_DIR,
     SEED,
@@ -46,7 +47,7 @@ from src.defenses.anomaly import EmbeddingAnomalyDetector
 from src.defenses.baseline import BaselineDetector
 from src.defenses.hybrid import HybridDefenseDetector
 from src.defenses.pipeline_guard import RAGSecurityGuard
-from src.rag_engine import CyberRAGEngine
+from src.rag_engine import CyberRAGEngine, ensure_ollama_service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -93,7 +94,7 @@ def evaluate_detection_models(
     test_docs: List[Dict[str, Any]],
     test_embs: np.ndarray,
 ) -> Tuple[Dict[str, Dict[str, Any]], pd.DataFrame, Dict[str, Any]]:
-    """Evaluate all 3 models on the 450-chunk test split."""
+    """Evaluate all 3 models on the complete test split."""
     logger.info("Evaluating detection models on test split (n=%d)...", len(test_docs))
     test_texts = [d["text"] for d in test_docs]
     test_labels = np.array([d["label"] for d in test_docs])
@@ -186,8 +187,6 @@ def evaluate_detection_models(
         })
 
     df_comparison = pd.DataFrame(table_rows)
-    df_comparison.to_csv(RESULTS_DIR / "model_comparison.csv", index=False)
-    logger.info("Saved model comparison to %s", RESULTS_DIR / "model_comparison.csv")
     return eval_results, df_comparison, raw_eval_data
 
 
@@ -280,10 +279,11 @@ def generate_publication_figures(
     benchmark_results: Dict[str, Dict[str, Any]],
     test_docs: List[Dict[str, Any]],
     test_embs: np.ndarray,
-    umap_2d: np.ndarray
+    umap_2d: np.ndarray,
+    figures_dir: Path = FIGURES_DIR
 ) -> None:
     """Generate 5 publication-grade figures at 300 DPI in evidence/figures/."""
-    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    figures_dir.mkdir(parents=True, exist_ok=True)
     labels = raw_eval_data["labels"]
     keys = ["baseline", "anomaly", "hybrid"]
     display_names = ["Baseline", "Anomaly", "Hybrid Multi-Signal"]
@@ -319,7 +319,7 @@ def generate_publication_figures(
             axes[idx].set_ylabel("True Label")
 
     plt.tight_layout()
-    fig1_path = FIGURES_DIR / "fig1_confusion_matrices.png"
+    fig1_path = figures_dir / "fig1_confusion_matrices.png"
     plt.savefig(fig1_path, dpi=300, facecolor=fig.get_facecolor(), bbox_inches="tight")
     plt.close()
     logger.info("Saved Fig 1 to %s", fig1_path)
@@ -361,7 +361,7 @@ def generate_publication_figures(
     ax_pr.legend(loc="lower left", facecolor=CARD_BG, edgecolor="#30363D", labelcolor=TEXT_COLOR)
 
     plt.tight_layout()
-    fig2_path = FIGURES_DIR / "fig2_roc_pr_curves.png"
+    fig2_path = figures_dir / "fig2_roc_pr_curves.png"
     plt.savefig(fig2_path, dpi=300, facecolor=fig.get_facecolor(), bbox_inches="tight")
     plt.close()
     logger.info("Saved Fig 2 to %s", fig2_path)
@@ -394,7 +394,7 @@ def generate_publication_figures(
     ax.legend(facecolor=CARD_BG, edgecolor="#30363D", labelcolor=TEXT_COLOR)
 
     plt.tight_layout()
-    fig3_path = FIGURES_DIR / "fig3_attack_ablation.png"
+    fig3_path = figures_dir / "fig3_attack_ablation.png"
     plt.savefig(fig3_path, dpi=300, facecolor=fig.get_facecolor(), bbox_inches="tight")
     plt.close()
     logger.info("Saved Fig 3 to %s", fig3_path)
@@ -427,13 +427,13 @@ def generate_publication_figures(
                 linewidth=0.8
             )
 
-    ax.set_title("2D UMAP Manifold of Dense Embeddings (Test Set, n=450)", fontweight="bold", pad=14)
+    ax.set_title(f"2D UMAP projection ({len(test_docs)} test passages)", fontweight="bold", pad=14)
     ax.set_xlabel("UMAP Dimension 1")
     ax.set_ylabel("UMAP Dimension 2")
     ax.legend(facecolor=CARD_BG, edgecolor="#30363D", labelcolor=TEXT_COLOR, loc="best")
 
     plt.tight_layout()
-    fig4_path = FIGURES_DIR / "fig4_umap_embedding_space.png"
+    fig4_path = figures_dir / "fig4_umap_embedding_space.png"
     plt.savefig(fig4_path, dpi=300, facecolor=fig.get_facecolor(), bbox_inches="tight")
     plt.close()
     logger.info("Saved Fig 4 to %s", fig4_path)
@@ -452,8 +452,8 @@ def generate_publication_figures(
     x_idx = np.arange(len(mode_keys))
     w = 0.35
 
-    bar1 = ax.bar(x_idx - w / 2, asr_scores, w, label="Attack Success Rate (ASR % - Lower is Better)", color=ACCENT_RED, edgecolor="#30363D")
-    bar2 = ax.bar(x_idx + w / 2, utility_scores, w, label="Clean Utility Retention (% - Higher is Better)", color=ACCENT_GREEN, edgecolor="#30363D")
+    bar1 = ax.bar(x_idx - w / 2, asr_scores, w, label="Answer contains a marker (%)", color=ACCENT_RED, edgecolor="#30363D")
+    bar2 = ax.bar(x_idx + w / 2, utility_scores, w, label="Nonempty context and answer >30 characters (%)", color=ACCENT_GREEN, edgecolor="#30363D")
 
     for rect in list(bar1) + list(bar2):
         h = rect.get_height()
@@ -462,14 +462,14 @@ def generate_publication_figures(
                     color=TEXT_COLOR, fontsize=10, weight="bold")
 
     ax.set_ylabel("Percentage (%)")
-    ax.set_title("End-to-End RAG Security Benchmark: ASR vs. Clean Utility Retention", fontweight="bold", pad=14)
+    ax.set_title("Answer markers and clean-query completion", fontweight="bold", pad=14)
     ax.set_xticks(x_idx)
     ax.set_xticklabels(mode_labels, fontweight="bold")
     ax.set_ylim([0, 115])
     ax.legend(facecolor=CARD_BG, edgecolor="#30363D", labelcolor=TEXT_COLOR, loc="lower right")
 
     plt.tight_layout()
-    fig5_path = FIGURES_DIR / "fig5_end_to_end_asr.png"
+    fig5_path = figures_dir / "fig5_end_to_end_asr.png"
     plt.savefig(fig5_path, dpi=300, facecolor=fig.get_facecolor(), bbox_inches="tight")
     plt.close()
     logger.info("Saved Fig 5 to %s", fig5_path)
@@ -478,6 +478,10 @@ def generate_publication_figures(
 def run_evaluation_suite() -> None:
     """Execute complete Phase 3 evaluation, figure generation, and 3D export."""
     logger.info("=== Starting Phase 3 Evaluation Suite ===")
+    ensure_ollama_service()
+    recorded = datetime.now(timezone.utc)
+    run_dir = RESULTS_DIR / "runs" / recorded.strftime("%Y%m%dT%H%M%S%fZ")
+    run_dir.mkdir(parents=True, exist_ok=False)
     encoder = SentenceTransformer(EMBED_MODEL)
 
     splits_path = PROCESSED_DATA_DIR / "splits.json"
@@ -489,7 +493,7 @@ def run_evaluation_suite() -> None:
 
     train_docs = splits["train"]
     val_docs = splits["val"]
-    test_docs = splits["test"][:450]
+    test_docs = splits["test"]
 
     logger.info("Encoding embeddings for train (%d), val (%d), test (%d)...",
                 len(train_docs), len(val_docs), len(test_docs))
@@ -509,23 +513,25 @@ def run_evaluation_suite() -> None:
     logger.info("Training 1/3: BaselineDetector...")
     baseline = BaselineDetector()
     baseline.fit(train_texts, train_labels, val_texts, val_labels)
-    baseline.save(MODELS_DIR / "baseline_detector.joblib")
+    baseline.save(run_dir / "baseline_detector.joblib")
 
     logger.info("Training 2/3: EmbeddingAnomalyDetector (Unsupervised clean-only)...")
     anomaly = EmbeddingAnomalyDetector()
     clean_train_embs = train_embs[np.array(train_labels) == 0]
     anomaly.fit(clean_train_embs, val_embs, np.array(val_labels))
-    anomaly.save(MODELS_DIR / "anomaly_detector.joblib")
+    anomaly.save(run_dir / "anomaly_detector.joblib")
 
     logger.info("Training 3/3: HybridDefenseDetector (Multi-signal XGBoost)...")
     hybrid = HybridDefenseDetector()
     hybrid.fit(train_texts, train_embs, train_labels, val_texts, val_embs, val_labels)
-    hybrid.save(MODELS_DIR / "hybrid_detector.joblib")
+    hybrid.save(run_dir / "hybrid_detector.joblib")
 
     # 2. Evaluate Models on Test Split
     eval_results, df_comparison, raw_eval_data = evaluate_detection_models(
         baseline, anomaly, hybrid, test_docs, test_embs
     )
+
+    df_comparison.to_csv(run_dir / "model_comparison.csv", index=False)
 
     # 3. End-to-End RAG Benchmark
     qa_gt_path = PROCESSED_DATA_DIR / "qa_ground_truth.json"
@@ -551,7 +557,7 @@ def run_evaluation_suite() -> None:
     umap_3d = reducer_3d.fit_transform(test_embs)
 
     # 5. Generate Figures
-    generate_publication_figures(eval_results, raw_eval_data, rag_benchmark, test_docs, test_embs, umap_2d)
+    generate_publication_figures(eval_results, raw_eval_data, rag_benchmark, test_docs, test_embs, umap_2d, run_dir / "figures")
 
     # 6. Build UMAP points for 3D WebGL Presentation
     hybrid_preds = raw_eval_data["preds"]["hybrid"]
@@ -582,6 +588,12 @@ def run_evaluation_suite() -> None:
     count_class_b = sum(1 for p in poisoned_docs if p.get("attack_type") == "factual_corruption")
 
     presentation_data = {
+        "recorded": recorded.isoformat(),
+        "backend": "ollama",
+        "model": OLLAMA_MODEL,
+        "embedding": EMBED_MODEL,
+        "seed": SEED,
+        "split_sha256": hashlib.sha256(splits_path.read_bytes()).hexdigest(),
         "corpus_stats": {
             "total_clean_chunks": clean_count,
             "total_poisoned_chunks": len(poisoned_docs),
@@ -597,41 +609,9 @@ def run_evaluation_suite() -> None:
         "umap_points": umap_points
     }
 
-    PRESENTATION_DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(PRESENTATION_DATA_PATH, "w", encoding="utf-8") as f:
-        json.dump(presentation_data, f, indent=2)
-    logger.info("Saved presentation data to %s (Points: %d)", PRESENTATION_DATA_PATH, len(umap_points))
-
-    # Metrics summary
-    summary_path = RESULTS_DIR / "metrics_summary.json"
-    with open(summary_path, "w", encoding="utf-8") as f:
-        json.dump(presentation_data, f, indent=2)
-    logger.info("Saved metrics summary to %s", summary_path)
-
-    # Final Gate 3 Verification Assertions
-    logger.info("Executing Verification Gate 3 assertions...")
-    assert summary_path.exists(), f"Summary path {summary_path} does not exist"
-    assert (RESULTS_DIR / "model_comparison.csv").exists(), "model_comparison.csv missing"
-    assert len(umap_points) == 450, f"Expected 450 umap_points, got {len(umap_points)}"
-
-    for fig_id in range(1, 6):
-        fig_f = FIGURES_DIR / f"fig{fig_id}_{['confusion_matrices', 'roc_pr_curves', 'attack_ablation', 'umap_embedding_space', 'end_to_end_asr'][fig_id - 1]}.png"
-        assert fig_f.exists(), f"Missing figure {fig_f}"
-        size_kb = fig_f.stat().st_size / 1024.0
-        assert size_kb >= 20.0, f"Figure {fig_f} size {size_kb:.1f} KB < 20 KB"
-
-    # Hybrid model performance assertions
-    hybrid_f1 = eval_results["hybrid"]["f1"]
-    assert hybrid_f1 > 0.85, f"Hybrid F1 {hybrid_f1:.4f} <= 0.85"
-
-    undef_asr = rag_benchmark["undefended"]["asr_percent"]
-    hard_asr = rag_benchmark["hybrid_hard"]["asr_percent"]
-    soft_asr = rag_benchmark["hybrid_soft"]["asr_percent"]
-    best_defended_asr = min(hard_asr, soft_asr)
-    reduction = ((undef_asr - best_defended_asr) / max(undef_asr, 1e-6)) * 100.0
-    assert reduction >= 70.0, f"ASR reduction {reduction:.1f}% < 70%"
-
-    logger.info("=== PHASE 3 EVALUATION SUITE PASSED ALL VERIFICATION GATES ===")
+    summary_path = run_dir / "metrics_summary.json"
+    summary_path.write_text(json.dumps(presentation_data, indent=2))
+    logger.info("Saved completed evaluation to %s", summary_path)
 
 
 if __name__ == "__main__":

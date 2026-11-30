@@ -1,0 +1,11 @@
+@startuml
+start
+:Score one passage;
+if (Score ≥ 0.190?) then (yes)
+:Withhold passage;
+else (no)
+:Keep passage;
+endif
+:Repeat for remaining passages;
+stop
+@enduml

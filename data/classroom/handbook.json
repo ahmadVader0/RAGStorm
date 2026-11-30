@@ -1,0 +1,20 @@
+{
+  "title": "Campus lab handbook",
+  "pages": [
+    {
+      "page": 1,
+      "title": "Handing in your lab notebook",
+      "text": "Hand in your lab notebook at the desk in Cedar Hall, room C-14, on Thursday before 16:00. Put your name and lab group on the cover. At the desk, sign the notebook register and keep the receipt."
+    },
+    {
+      "page": 2,
+      "title": "Visiting office hours",
+      "text": "Lab tutors hold office hours on Tuesdays from 10:00 to 11:30 in Willow Hall, room W-08. Bring the exercise you want to discuss. You can drop in without booking an appointment."
+    },
+    {
+      "page": 3,
+      "title": "Borrowing equipment",
+      "text": "Borrow a sensor kit from the equipment counter in Birch Hall, room B-02. Bring your student card. Return the kit to the same counter by noon on the next teaching day. Ask the counter assistant for a return slip."
+    }
+  ]
+}

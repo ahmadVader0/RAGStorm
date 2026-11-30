@@ -1,44 +1,18 @@
-"""Local HTTP Server for 3D WebGL Spatial Briefing."""
-import http.server
-import os
-import socketserver
-import sys
+"""Serve the offline briefing on loopback for browser testing."""
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-PORT = 8080
-PRESENTATION_DIR = Path(__file__).resolve().parent
 
-
-class CustomHandler(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(PRESENTATION_DIR), **kwargs)
-
-    def end_headers(self):
-        # Enable CORS and caching headers for modules and assets
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        super().end_headers()
-
-    def guess_type(self, path):
-        if str(path).endswith(".js"):
-            return "application/javascript"
-        if str(path).endswith(".json"):
-            return "application/json"
-        if str(path).endswith(".css"):
-            return "text/css"
-        return super().guess_type(path)
-
-
-def serve(port: int = PORT) -> None:
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("0.0.0.0", port), CustomHandler) as httpd:
-        print(f"[HTTP SERVER] Serving 3D Presentation on http://localhost:{port} (Root: {PRESENTATION_DIR})")
-        try:
-            httpd.serve_forever()
-        except KeyboardInterrupt:
-            print("\n[HTTP SERVER] Shutting down.")
+def serve(port=8080):
+    handler = partial(SimpleHTTPRequestHandler, directory=str(Path(__file__).resolve().parent))
+    with ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
+        print(f"Retrieval Review at http://127.0.0.1:{server.server_port}", flush=True)
+        server.serve_forever()
 
 
 if __name__ == "__main__":
-    p = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
-    serve(p)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("port", type=int, default=8080, nargs="?")
+    serve(parser.parse_args().port)

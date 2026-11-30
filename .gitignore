@@ -21,3 +21,6 @@ data/chroma_db/
 # OS artifacts
 .DS_Store
 Thumbs.db
+
+# Locally reproduced full live evaluations
+results/runs/
